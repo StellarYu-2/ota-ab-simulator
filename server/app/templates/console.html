@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OTA A/B 升级模拟器 — 交互控制台</title>
+<style>
+:root {
+  --bg: #f5f6fa;
+  --surface: #ffffff;
+  --border: #e2e5ed;
+  --text: #2a2d35;
+  --muted: #878b98;
+  --accent: #3b82f6;
+  --green: #16a34a;
+  --red: #dc2626;
+  --yellow: #e07b0b;
+  --purple: #7c3aed;
+  --slot-a: #2563eb;
+  --slot-b: #7c3aed;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+               "Microsoft YaHei", "Helvetica Neue", sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+}
+header {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 0 28px;
+  height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+}
+header h1 {
+  font-size: 18px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text);
+}
+header h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--green); flex-shrink: 0; }
+header h1 .dot.off { background: var(--red); }
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 14px;
+  border-radius: 14px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.badge-ok   { background: #dcfce7; color: #15803d; }
+.badge-warn { background: #fef3c7; color: #b45309; }
+.badge-err  { background: #fee2e2; color: #b91c1c; }
+.badge-info { background: #dbeafe; color: #1d4ed8; }
+
+main {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 28px 24px;
+  display: grid;
+  grid-template-columns: 1fr 360px;
+  gap: 24px;
+}
+
+/* ---- slots ---- */
+.slots-panel { grid-column: 1; }
+.slots-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.slot-card {
+  background: var(--surface);
+  border: 2px solid var(--border);
+  border-radius: 14px;
+  padding: 24px;
+  position: relative;
+  transition: border-color 0.3s, box-shadow 0.3s;
+}
+.slot-card:hover { box-shadow: 0 2px 12px rgba(0,0,0,0.06); }
+.slot-card.active {
+  border-color: var(--green);
+  background: #f0fdf4;
+}
+.slot-card.failed {
+  border-color: var(--red);
+  background: #fef2f2;
+}
+.slot-card .slot-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  margin-bottom: 8px;
+  letter-spacing: 0.04em;
+}
+.slot-card .slot-name {
+  font-size: 32px;
+  font-weight: 800;
+  margin-bottom: 6px;
+}
+.slot-card.slot-a .slot-name { color: var(--slot-a); }
+.slot-card.slot-b .slot-name { color: var(--slot-b); }
+.slot-card .version {
+  font-size: 15px;
+  color: var(--text);
+  margin-bottom: 14px;
+  font-weight: 500;
+}
+.slot-card .version span { color: var(--muted); font-weight: 400; }
+.slot-card .indicators { display: flex; flex-wrap: wrap; gap: 8px; }
+.slot-card .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 12px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.chip-on  { background: #dcfce7; color: #15803d; }
+.chip-off { background: #f1f3f5; color: var(--muted); }
+.chip-err { background: #fee2e2; color: #b91c1c; }
+.active-tag {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  font-size: 11px;
+  padding: 3px 10px;
+  border-radius: 10px;
+  background: #dcfce7;
+  color: #15803d;
+  font-weight: 700;
+}
+
+/* ---- info bar ---- */
+.info-bar {
+  margin-top: 18px;
+  display: flex;
+  gap: 20px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 14px 18px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.info-bar strong { color: var(--text); font-weight: 600; }
+
+/* ---- actions ---- */
+.actions-panel { grid-column: 2; }
+.actions-panel h2 {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+  margin-bottom: 16px;
+}
+.action-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 18px;
+  margin-bottom: 14px;
+  transition: box-shadow 0.2s;
+}
+.action-card:hover { box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+.action-card h3 { font-size: 15px; font-weight: 600; margin-bottom: 4px; }
+.action-card p { font-size: 13px; color: var(--muted); margin-bottom: 14px; line-height: 1.5; }
+.action-card button {
+  width: 100%;
+  padding: 10px 16px;
+  border: none;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+  transition: opacity 0.2s, transform 0.1s, box-shadow 0.2s;
+  letter-spacing: 0.02em;
+}
+.action-card button:hover { box-shadow: 0 1px 6px rgba(0,0,0,0.12); }
+.action-card button:active { transform: scale(0.98); }
+.action-card button:disabled { opacity: 0.45; cursor: not-allowed; transform: none; box-shadow: none; }
+.btn-check    { background: #eff6ff; color: #1d4ed8; }
+.btn-upgrade  { background: #f0fdf4; color: #15803d; }
+.btn-fail     { background: #fff7ed; color: #c2410c; }
+.btn-reset    { background: #f5f0ff; color: #6d28d9; }
+
+/* ---- toast ---- */
+.toast {
+  margin-top: 12px;
+  padding: 12px 18px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 500;
+  display: none;
+  animation: fadeIn 0.25s;
+  line-height: 1.5;
+}
+.toast.show { display: block; }
+.toast.ok   { background: #f0fdf4; border: 1px solid #bbf7d0; color: #15803d; }
+.toast.err  { background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; }
+.toast.info { background: #eff6ff; border: 1px solid #bfdbfe; color: #1d4ed8; }
+@keyframes fadeIn { from { opacity:0; transform:translateY(-6px); } to { opacity:1; transform:translateY(0); } }
+
+/* ---- event table ---- */
+.events-panel {
+  grid-column: 1;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.events-panel .ev-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 22px;
+  border-bottom: 1px solid var(--border);
+}
+.events-panel .ev-header h2 {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+}
+.events-panel .ev-header .count { color: var(--accent); font-size: 13px; font-weight: 600; }
+.events-panel .ev-body { max-height: 380px; overflow-y: auto; }
+.events-panel table { width: 100%; border-collapse: collapse; }
+.events-panel th {
+  position: sticky;
+  top: 0;
+  background: #f9fafb;
+  padding: 10px 16px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+.events-panel td {
+  padding: 9px 16px;
+  font-size: 13px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+.events-panel td:nth-child(2) { color: var(--accent); font-weight: 500; }
+.events-panel .st-ok    { color: var(--green); font-weight: 600; }
+.events-panel .st-fail  { color: var(--red);   font-weight: 600; }
+.events-panel .st-warn  { color: var(--yellow); font-weight: 600; }
+.events-panel .st-info  { color: var(--text); }
+.events-panel .empty-msg {
+  padding: 40px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+/* responsive */
+@media (max-width: 860px) {
+  main { grid-template-columns: 1fr; }
+  .actions-panel { grid-column: 1; }
+  .slots-grid { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>
+    <span class="dot" id="conn-dot"></span>
+    OTA A/B 升级模拟器
+  </h1>
+  <div style="display:flex;align-items:center;gap:12px;">
+    <span style="font-size:13px;color:var(--muted);" id="header-device"></span>
+    <span class="badge badge-info" id="header-state">--</span>
+  </div>
+</header>
+
+<main>
+  <!-- 分区状态 -->
+  <section class="slots-panel">
+    <div class="slots-grid">
+      <div class="slot-card slot-a" id="card-A">
+        <div class="slot-label">分区 A</div>
+        <div class="slot-name">A</div>
+        <div class="version"><span>版本</span> <strong id="ver-A">--</strong></div>
+        <div class="indicators" id="chips-A"></div>
+        <div class="active-tag" id="tag-A" style="display:none;">当前运行</div>
+      </div>
+      <div class="slot-card slot-b" id="card-B">
+        <div class="slot-label">分区 B</div>
+        <div class="slot-name">B</div>
+        <div class="version"><span>版本</span> <strong id="ver-B">--</strong></div>
+        <div class="indicators" id="chips-B"></div>
+        <div class="active-tag" id="tag-B" style="display:none;">当前运行</div>
+      </div>
+    </div>
+    <div class="info-bar">
+      <span>设备 <strong id="info-device">--</strong></span>
+      <span>类型 <strong id="info-type">--</strong></span>
+      <span>上次正常启动 <strong id="info-lastgood">--</strong></span>
+      <span>引导分区 <strong id="info-boot">--</strong></span>
+    </div>
+    <div id="toast" class="toast"></div>
+  </section>
+
+  <!-- 操作按钮 -->
+  <section class="actions-panel">
+    <h2>操作面板</h2>
+
+    <div class="action-card">
+      <h3>检查更新</h3>
+      <p>向服务端查询是否有可用固件新版本。</p>
+      <button class="btn-check" id="btn-check" onclick="doCheckUpdate()">检查更新</button>
+    </div>
+
+    <div class="action-card">
+      <h3>正常升级</h3>
+      <p>下载固件并安装到 A 分区，模拟重启并执行健康检查（通过）。</p>
+      <button class="btn-upgrade" id="btn-upgrade" onclick="doUpgrade(false)">升级到 A 分区</button>
+    </div>
+
+    <div class="action-card">
+      <h3>模拟失败 + 自动回滚</h3>
+      <p>升级到 A 分区后模拟健康检查失败，系统自动回滚到 B 分区。</p>
+      <button class="btn-fail" id="btn-fail" onclick="doUpgrade(true)">升级并触发回滚</button>
+    </div>
+
+    <div class="action-card">
+      <h3>重置设备</h3>
+      <p>恢复初始状态：B 分区活跃 / v1.0.0 / 待机。</p>
+      <button class="btn-reset" id="btn-reset" onclick="doReset()">恢复到初始状态</button>
+    </div>
+  </section>
+
+  <!-- 事件日志 -->
+  <section class="events-panel">
+    <div class="ev-header">
+      <h2>事件日志</h2>
+      <span class="count" id="ev-count">0 条记录</span>
+    </div>
+    <div class="ev-body">
+      <table>
+        <thead><tr>
+          <th>时间</th><th>事件</th><th>状态</th><th>源版本</th><th>目标版本</th><th>分区</th><th>消息</th>
+        </tr></thead>
+        <tbody id="ev-tbody"></tbody>
+      </table>
+      <div class="empty-msg" id="ev-empty">暂无事件记录。执行一次操作即可看到结果。</div>
+    </div>
+  </section>
+</main>
+
+<script>
+let pollTimer = null;
+
+function api(path, method, body) {
+  const opts = { method: method || 'GET', headers: {} };
+  if (body) {
+    opts.headers['Content-Type'] = 'application/json';
+    opts.body = JSON.stringify(body);
+  }
+  return fetch(path, opts).then(r => {
+    if (!r.ok) return r.json().then(e => { throw new Error(e.detail || r.statusText); });
+    return r.json();
+  });
+}
+
+// ---- 渲染 ----
+
+function renderState(s) {
+  if (!s) return;
+  ['A','B'].forEach(slot => {
+    const sl = (s.slots||{})[slot]||{};
+    document.getElementById('ver-'+slot).textContent = sl.version || '空';
+    document.getElementById('tag-'+slot).style.display = s.active_slot===slot ? '' : 'none';
+    const card = document.getElementById('card-'+slot);
+    card.classList.remove('active','failed');
+    if (s.active_slot===slot) card.classList.add('active');
+    if (sl.health==='failed') card.classList.add('failed');
+
+    const chips = document.getElementById('chips-'+slot);
+    chips.innerHTML = [
+      sl.bootable  ? '<span class="chip chip-on">&#10003; 可启动</span>' : '<span class="chip chip-off">&#10007; 不可启动</span>',
+      sl.successful? '<span class="chip chip-on">&#10003; 升级成功</span>' : '<span class="chip chip-off">&#10007; 未成功</span>',
+      sl.health==='ok' ? '<span class="chip chip-on">&#10003; 健康正常</span>' :
+      sl.health==='failed' ? '<span class="chip chip-err">&#10007; 健康异常</span>' :
+      '<span class="chip chip-off">- 状态未知</span>',
+    ].join('');
+  });
+
+  document.getElementById('info-device').textContent = s.device_id||'--';
+  document.getElementById('info-type').textContent = s.device_type||'--';
+  document.getElementById('info-lastgood').textContent = s.last_good_slot||'--';
+  document.getElementById('info-boot').textContent = s.boot_slot||'--';
+  document.getElementById('header-device').textContent = s.device_id||'';
+  document.getElementById('header-state').textContent = s.ota_state||'--';
+  document.getElementById('conn-dot').classList.remove('off');
+}
+
+function renderLogs(entries) {
+  const tbody = document.getElementById('ev-tbody');
+  const empty = document.getElementById('ev-empty');
+  if (!entries || entries.length===0) {
+    tbody.innerHTML = '';
+    empty.style.display = '';
+    document.getElementById('ev-count').textContent = '0 条记录';
+    return;
+  }
+  empty.style.display = 'none';
+  document.getElementById('ev-count').textContent = entries.length + ' 条记录';
+  const seen = new Set();
+  const rows = entries.filter(e => {
+    const k = (e.timestamp||'')+(e.event_type||'')+(e.message||'');
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+  tbody.innerHTML = rows.map(e => {
+    const ts = (e.timestamp||'').replace('T',' ').substring(0,19);
+    const st = e.status||'info';
+    return '<tr>'+
+      '<td>'+esc(ts)+'</td>'+
+      '<td>'+esc(e.event_type||e.event||'')+'</td>'+
+      '<td class="st-'+st+'">'+esc(st)+'</td>'+
+      '<td>'+esc(e.from_version||'')+'</td>'+
+      '<td>'+esc(e.to_version||'')+'</td>'+
+      '<td>'+esc(e.target_slot||e.slot||'')+'</td>'+
+      '<td>'+esc(e.message||'')+'</td>'+
+    '</tr>';
+  }).join('');
+  document.querySelector('.ev-body').scrollTop = document.querySelector('.ev-body').scrollHeight;
+}
+
+function esc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function toast(msg, cls) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'toast show '+(cls||'info');
+  setTimeout(() => { el.classList.remove('show'); }, 6000);
+}
+
+// ---- 轮询 ----
+
+function refreshAll() {
+  api('/api/v1/simulator/status').then(s => {
+    renderState(s);
+    api('/api/v1/simulator/logs?n=80').then(renderLogs).catch(()=>{});
+  }).catch(() => {
+    document.getElementById('conn-dot').classList.add('off');
+  });
+}
+
+function startPoll() {
+  refreshAll();
+  pollTimer = setInterval(refreshAll, 3000);
+}
+
+// ---- 操作 ----
+
+function disableBtns(v) {
+  ['btn-check','btn-upgrade','btn-fail','btn-reset'].forEach(id => {
+    document.getElementById(id).disabled = v;
+  });
+}
+
+function doCheckUpdate() {
+  disableBtns(true);
+  toast('正在检查固件更新...', 'info');
+  api('/api/v1/simulator/check-update','POST').then(r => {
+    if (r.update_available) {
+      toast('发现新版本：' + r.current_version + ' → ' + r.latest_version, 'ok');
+    } else {
+      toast('已是最新版本，无需更新。', 'info');
+    }
+    renderState(r.state);
+    disableBtns(false);
+  }).catch(e => {
+    toast('检查更新失败：' + e.message, 'err');
+    disableBtns(false);
+  });
+}
+
+function doUpgrade(fail) {
+  disableBtns(true);
+  const label = fail ? '正在执行升级（将模拟失败）...' : '正在升级固件...';
+  toast(label, 'info');
+  const url = '/api/v1/simulator/upgrade?target_slot=A&simulate_fail='+fail;
+  api(url,'POST').then(r => {
+    renderState(r.state);
+    if (r.message.indexOf('ROLLBACK') !== -1) {
+      toast(r.message, 'err');
+    } else {
+      toast(r.message, 'ok');
+    }
+    disableBtns(false);
+    api('/api/v1/simulator/logs?n=80').then(renderLogs).catch(()=>{});
+  }).catch(e => {
+    toast('升级失败：' + e.message, 'err');
+    disableBtns(false);
+  });
+}
+
+function doReset() {
+  disableBtns(true);
+  toast('正在重置设备到初始状态...', 'info');
+  api('/api/v1/simulator/reset','POST').then(r => {
+    renderState(r.state);
+    toast(r.message, 'ok');
+    disableBtns(false);
+  }).catch(e => {
+    toast('重置失败：' + e.message, 'err');
+    disableBtns(false);
+  });
+}
+
+// ---- 启动 ----
+startPoll();
+</script>
+</body>
+</html>

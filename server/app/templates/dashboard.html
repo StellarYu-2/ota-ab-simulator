@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>OTA A/B Simulator Dashboard</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #f6f7f9;
+        --panel: #ffffff;
+        --text: #17202a;
+        --muted: #5f6b7a;
+        --line: #d8dee8;
+        --accent: #126c74;
+        --ok: #1e7d42;
+        --warn: #9a5b00;
+        --bad: #b42318;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        background: var(--bg);
+        color: var(--text);
+      }
+      header {
+        border-bottom: 1px solid var(--line);
+        background: var(--panel);
+      }
+      .wrap {
+        width: min(1160px, calc(100vw - 32px));
+        margin: 0 auto;
+      }
+      .top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        min-height: 72px;
+        gap: 16px;
+      }
+      h1 {
+        margin: 0;
+        font-size: 24px;
+        line-height: 1.2;
+      }
+      main {
+        padding: 24px 0 40px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+      }
+      section {
+        margin-top: 18px;
+      }
+      .panel {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 16px;
+      }
+      .metric {
+        font-size: 13px;
+        color: var(--muted);
+      }
+      .value {
+        margin-top: 8px;
+        font-size: 22px;
+        font-weight: 700;
+        overflow-wrap: anywhere;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      th, td {
+        padding: 10px 8px;
+        border-bottom: 1px solid var(--line);
+        text-align: left;
+        vertical-align: top;
+        font-size: 14px;
+      }
+      th {
+        color: var(--muted);
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: .04em;
+      }
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        min-height: 24px;
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: #e7f4f3;
+        color: var(--accent);
+        font-size: 12px;
+        font-weight: 700;
+      }
+      .success { color: var(--ok); }
+      .warning { color: var(--warn); }
+      .error, .failed { color: var(--bad); }
+      .empty {
+        padding: 18px 8px;
+        color: var(--muted);
+      }
+      @media (max-width: 760px) {
+        .grid { grid-template-columns: 1fr; }
+        .top { align-items: flex-start; flex-direction: column; padding: 16px 0; }
+        table { display: block; overflow-x: auto; }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="wrap top">
+        <h1>OTA A/B Simulator</h1>
+        <span class="badge">Dashboard</span>
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="grid">
+        <div class="panel">
+          <div class="metric">Latest firmware</div>
+          <div class="value">{{ latest.version if latest else "none" }}</div>
+        </div>
+        <div class="panel">
+          <div class="metric">Known devices</div>
+          <div class="value">{{ devices|length }}</div>
+        </div>
+        <div class="panel">
+          <div class="metric">Recent events</div>
+          <div class="value">{{ events|length }}</div>
+        </div>
+      </div>
+
+      <section class="panel">
+        <h2>Firmware Repository</h2>
+        {% if firmware %}
+        <table>
+          <thead>
+            <tr><th>Version</th><th>Device Type</th><th>Files</th><th>Total Size</th></tr>
+          </thead>
+          <tbody>
+            {% for item in firmware %}
+            <tr>
+              <td>{{ item.version }}</td>
+              <td>{{ item.device_type }}</td>
+              <td>{{ item.file_count }}</td>
+              <td>{{ item.total_size }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% else %}
+        <div class="empty">No firmware manifests found. Run <code>make init</code>.</div>
+        {% endif %}
+      </section>
+
+      <section class="panel">
+        <h2>Devices</h2>
+        {% if devices %}
+        <table>
+          <thead>
+            <tr><th>Device</th><th>Type</th><th>Version</th><th>Active Slot</th><th>Status</th><th>Last Seen</th></tr>
+          </thead>
+          <tbody>
+            {% for device in devices %}
+            <tr>
+              <td>{{ device.device_id }}</td>
+              <td>{{ device.device_type }}</td>
+              <td>{{ device.current_version or "" }}</td>
+              <td>{{ device.active_slot or "" }}</td>
+              <td class="{{ device.last_status }}">{{ device.last_event }} / {{ device.last_status }}</td>
+              <td>{{ device.last_seen }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% else %}
+        <div class="empty">No device events have been received yet.</div>
+        {% endif %}
+      </section>
+
+      <section class="panel">
+        <h2>Recent Events</h2>
+        {% if events %}
+        <table>
+          <thead>
+            <tr><th>Timestamp</th><th>Device</th><th>Event</th><th>Active Slot</th><th>Target Slot</th><th>From</th><th>To</th><th>Status</th><th>Message</th></tr>
+          </thead>
+          <tbody>
+            {% for event in events %}
+            <tr>
+              <td>{{ event.ts }}</td>
+              <td>{{ event.device_id }}</td>
+              <td>{{ event.event_type }}</td>
+              <td>{{ event.active_slot or "" }}</td>
+              <td>{{ event.target_slot or "" }}</td>
+              <td>{{ event.from_version or "" }}</td>
+              <td>{{ event.to_version or "" }}</td>
+              <td class="{{ event.status }}">{{ event.status }}</td>
+              <td>{{ event.message }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% else %}
+        <div class="empty">No recent events.</div>
+        {% endif %}
+      </section>
+    </main>
+  </body>
+</html>
