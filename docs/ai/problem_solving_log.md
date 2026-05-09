@@ -1,77 +1,73 @@
-# Problem Solving Log
+# 问题解决记录
 
-## Issue 1: Rollback did not restore active_slot
+## 问题 1：回滚没有恢复 active_slot
 
-### Symptom
+### 症状
 
-After running upgrade with `--simulate-fail`, `active_slot` was still A.
+使用 `--simulate-fail` 运行升级后，`active_slot` 仍然是 A。
 
-### Root Cause
+### 根因
 
-Rollback updated bootloader state but did not update `state.json`.
+回滚更新了 bootloader 状态，但没有更新 `state.json`。
 
-### Fix
+### 修复
 
-Update both `bootloader_env.json` and `state.json` during rollback.
+在回滚时同时更新 `bootloader_env.json` 和 `state.json`。
 
-### Verification
+### 验证
 
-Added `test_failed_health_check_rolls_back_to_B`.
+添加了 `test_failed_health_check_rolls_back_to_B` 测试。
 
-## Issue 2: Checksum failure still allowed slot writing
+## 问题 2：校验失败仍然允许写入分区
 
-### Symptom
+### 症状
 
-When manifest SHA256 was wrong, the state machine continued to `WRITING_SLOT`.
+当 manifest 中的 SHA256 错误时，状态机仍然继续执行 `WRITING_SLOT`。
 
-### Root Cause
+### 根因
 
-Verification returned a failure but the caller did not stop execution.
+校验返回了失败结果，但调用方没有停止执行流程。
 
-### Fix
+### 修复
 
-Raise `ChecksumMismatch` and transition to `FAILED_CHECKSUM`.
+抛出 `ChecksumMismatch` 异常并转换到 `FAILED_CHECKSUM` 状态。
 
-### Verification
+### 验证
 
-Added `test_checksum_failure`.
+添加了 `test_checksum_failure` 测试。
 
-## Issue 3: Client accidentally depended on local firmware_repo path
+## 问题 3：Client 意外依赖本地 firmware_repo 路径
 
-### Symptom
+### 症状
 
-Client tests passed locally but did not prove HTTP download behavior.
+Client 测试在本地通过，但没有证明 HTTP 下载行为。
 
-### Root Cause
+### 根因
 
-The first downloader design could be substituted with a local file path too
-easily.
+最初的下载器设计太容易被替换为本地文件路径。
 
-### Fix
+### 修复
 
-Production client calls latest, manifest, and download endpoints through the
-HTTP API. Tests use fakes only at the API boundary.
+生产 Client 通过 HTTP API 调用 latest、manifest 和 download 端点。测试仅在 API 边界使用假实现。
 
-### Verification
+### 验证
 
-Manual demo path and `test_no_update_when_version_is_latest`.
+手动演示路径和 `test_no_update_when_version_is_latest` 测试。
 
-## Issue 4: Event report failure interrupted OTA
+## 问题 4：事件上报失败中断了 OTA 流程
 
-### Symptom
+### 症状
 
-If the server was unavailable during event reporting, local OTA flow could fail.
+如果事件上报时服务端不可用，本地 OTA 流程会崩溃。
 
-### Root Cause
+### 根因
 
-Reporter did not isolate server reporting errors from local state changes.
+Reporter 没有将服务端上报错误与本地状态变更隔离。
 
-### Fix
+### 修复
 
-Reporter writes local `ota.log` first and treats server report failure as a
-local warning.
+Reporter 先写本地 `ota.log`，将服务端上报失败作为本地警告处理。
 
-### Verification
+### 验证
 
-Reporter behavior is covered through state-machine event fakes and can be
-manually checked with the server stopped.
+通过状态机事件假实现覆盖了 Reporter 行为，并可在服务端停止的情况下手动验证。

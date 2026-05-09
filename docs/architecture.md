@@ -1,45 +1,40 @@
-# Architecture
+# 架构设计
 
-## Why C/S
+## 为什么采用 C/S 架构
 
-OTA is naturally split between a publishing system and a device-side agent. The
-server knows what firmware exists and records device events. The client knows
-the current boot slot, local health, bootloader state, and rollback policy.
+OTA 系统天然分为发布系统和设备端代理两部分。Server 负责管理固件、记录设备事件；Client 负责管理当前启动分区、本地健康状态、bootloader 状态和回滚策略。
 
-This boundary keeps the simulator close to a real OTA architecture:
+这种边界划分使模拟器贴近真实 OTA 架构：
 
-- Server publishes firmware, manifests, downloads, events, and dashboard.
-- Client performs version checks, downloads, verification, slot writes, reboot,
-  health check, commit, and rollback.
+- Server 负责发布固件、清单、下载、事件和仪表盘。
+- Client 负责版本检查、下载、校验、分区写入、重启、健康检查、提交和回滚。
 
-The server never writes device partitions because real devices are not directly
-mounted by OTA publishing infrastructure. Slot writes are a local device-agent
-responsibility.
+Server 从不写入设备分区，因为真实设备不会被 OTA 发布基础设施直接挂载。分区写入是设备端代理的职责。
 
-## Module Responsibilities
+## 模块职责
 
-Server:
+Server：
 
-- `server/app/main.py`: create FastAPI app, register routers and dashboard.
-- `server/app/api/firmware_routes.py`: latest, manifest, download, summaries.
-- `server/app/api/device_routes.py`: latest device status.
-- `server/app/api/event_routes.py`: event ingest and recent events.
-- `server/app/services/firmware_service.py`: scan repo, compare versions, zip downloads.
-- `server/app/services/manifest_service.py`: generate manifests.
-- `server/app/services/device_service.py`: aggregate latest device state.
+- `server/app/main.py`：创建 FastAPI app，注册路由和仪表盘。
+- `server/app/api/firmware_routes.py`：最新版本、清单、下载、摘要。
+- `server/app/api/device_routes.py`：设备最新状态。
+- `server/app/api/event_routes.py`：事件接收和查询。
+- `server/app/services/firmware_service.py`：扫描仓库、版本比较、生成下载 zip。
+- `server/app/services/manifest_service.py`：生成清单。
+- `server/app/services/device_service.py`：聚合设备最新状态。
 
-Client:
+Client：
 
-- `client/ota_client/main.py`: CLI.
-- `client/ota_client/api_client.py`: server HTTP API.
-- `client/ota_client/checksum.py`: MD5/SHA256/size verification.
-- `client/ota_client/downloader.py`: zip download and extraction.
-- `client/ota_client/backends/filesystem_backend.py`: safe slot simulation.
-- `client/ota_client/state_machine.py`: OTA flow.
-- `client/ota_client/reporter.py`: local log and server events.
-- `client/ota_client/bootloader.py`: simulated bootloader env.
+- `client/ota_client/main.py`：CLI 入口。
+- `client/ota_client/api_client.py`：服务端 HTTP API 调用。
+- `client/ota_client/checksum.py`：MD5/SHA256 校验。
+- `client/ota_client/downloader.py`：Zip 下载和解压。
+- `client/ota_client/backends/filesystem_backend.py`：安全的分区模拟。
+- `client/ota_client/state_machine.py`：OTA 流程。
+- `client/ota_client/reporter.py`：本地日志和服务端事件上报。
+- `client/ota_client/bootloader.py`：模拟 bootloader 环境。
 
-## Diagram
+## 架构图
 
 ```mermaid
 flowchart LR
@@ -54,21 +49,15 @@ flowchart LR
   Backend --> B[partition B]
 ```
 
-## SlotBackend
+## SlotBackend 抽象
 
-The state machine depends on `SlotBackend`, not hard-coded partition folders.
-The default `FileSystemSlotBackend` maps A and B to directories under
-`client/device_runtime/partitions`. It copies extracted firmware files into the
-target slot, reads the `VERSION` file, marks bootable/successful state, and can
-restore `active_slot` to `last_good_slot`.
+状态机依赖 `SlotBackend` 接口，而不是硬编码的分区文件夹路径。默认的 `FileSystemSlotBackend` 将 A 和 B 映射到 `client/device_runtime/partitions` 下的目录。它将解压后的固件文件复制到目标分区，读取 `VERSION` 文件，标记可启动/升级成功状态，并支持将 `active_slot` 恢复到 `last_good_slot`。
 
-`LoopDeviceSlotBackend` and `BlockDeviceSlotBackend` are disabled safety
-skeletons. They document the extension point without making destructive block
-device writes possible by default.
+`LoopDeviceSlotBackend` 和 `BlockDeviceSlotBackend` 是禁用的安全骨架，仅用于文档说明扩展点，避免默认情况下可能发生的破坏性块设备写入。
 
-## Bootloader Simulator
+## Bootloader 模拟器
 
-`bootloader_env.json` tracks:
+`bootloader_env.json` 记录以下字段：
 
 ```json
 {
@@ -79,6 +68,4 @@ device writes possible by default.
 }
 ```
 
-On success, the bootloader commits the target slot as `last_good_slot`. On
-failure, rollback restores `boot_slot` to `last_good_slot`, while the backend
-restores `state.json` to the same slot. This protects the last known good boot.
+升级成功时，bootloader 将目标分区提交为 `last_good_slot`。升级失败时，回滚将 `boot_slot` 恢复为 `last_good_slot`，同时后端将 `state.json` 恢复到同一个分区。这一机制保护了最后一次正常启动的配置。

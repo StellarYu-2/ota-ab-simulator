@@ -1,8 +1,6 @@
-# Review and Fix Prompt
+# 审查与修复提示词
 
-请检查当前 `ota-ab-simulator` 项目是否满足所有验收条件，并直接修复不满足的地方。
-
-不要只给建议，请直接修改代码、测试、文档和脚本。
+请检查当前 `ota-ab-simulator` 项目是否满足所有验收条件，并直接修复不满足的地方。不要只给建议，请直接修改代码、测试、文档和脚本。
 
 ## 架构检查
 
@@ -27,29 +25,12 @@
 2. `make server` 是否能启动 FastAPI Server？
 3. `/health` 是否返回 `{"status":"ok"}`？
 4. `ota-client status` 是否能显示当前状态？
-5. 初始状态是否是：
-   - active_slot = B
-   - current_version = 1.0.0
-   - last_good_slot = B
-   - A 不可启动
-   - B successful
+5. 初始状态是否是：active_slot=B、current_version=1.0.0、last_good_slot=B、A 不可启动、B successful？
 6. `check-update` 是否能发现 1.1.0？
 7. `upgrade --target-slot A` 是否能正常升级？
-8. 正常升级后是否是：
-   - active_slot = A
-   - current_version = 1.1.0
-   - last_good_slot = A
-   - A.successful = true
-   - ota_state = SUCCESS
+8. 正常升级后是否是：active_slot=A、current_version=1.1.0、last_good_slot=A、A.successful=true、ota_state=SUCCESS？
 9. `upgrade --target-slot A --simulate-fail` 是否真的回滚？
-10. 失败回滚后是否是：
-    - active_slot = B
-    - current_version = 1.0.0
-    - last_good_slot = B
-    - B.successful = true
-    - A.successful = false
-    - A.health = failed
-    - ota_state = ROLLBACK_SUCCESS
+10. 失败回滚后是否是：active_slot=B、current_version=1.0.0、last_good_slot=B、B.successful=true、A.successful=false、A.health=failed、ota_state=ROLLBACK_SUCCESS？
 
 ## 校验检查
 
@@ -75,95 +56,103 @@
 
 请检查 pytest 是否覆盖：
 
-```text
-test_checksum_success
-test_checksum_failure
-test_write_to_inactive_slot
-test_successful_upgrade_switches_B_to_A
-test_failed_health_check_rolls_back_to_B
-test_no_update_when_version_is_latest
-test_event_report_payload
+- test_checksum_success
+- test_checksum_failure
+- test_write_to_inactive_slot
+- test_successful_upgrade_switches_B_to_A
+- test_failed_health_check_rolls_back_to_B
+- test_no_update_when_version_is_latest
+- test_event_report_payload
 
-请运行或确保：
+请运行或确保 `make test` 可以通过。
 
-make test
-
-可以通过。
-
-文档检查
+## 文档检查
 
 请检查 README 是否包含：
 
-Project Overview
-Features
-Architecture
-A/B Slot Model
-OTA State Machine
-Quick Start
-Normal Upgrade Demo
-Failed Upgrade and Rollback Demo
-API Reference
-Testing
-AI Assisted Development
-Productionization Roadmap
-Safety Notes
-Limitations
-Future Work
+- Project Overview
+- Features
+- Architecture
+- A/B Slot Model
+- OTA State Machine
+- Quick Start
+- Normal Upgrade Demo
+- Failed Upgrade and Rollback Demo
+- API Reference
+- Testing
+- AI Assisted Development
+- Productionization Roadmap
+- Safety Notes
+- Limitations
+- Future Work
 
 请检查 docs 是否包含：
 
-docs/architecture.md
-docs/api.md
-docs/ota_state_machine.md
-docs/productionization.md
-docs/test_report.md
-docs/ai/AI_ASSISTED_DEVELOPMENT.md
-docs/ai/prompts.md
-docs/ai/problem_solving_log.md
-Makefile 检查
+- docs/architecture.md
+- docs/api.md
+- docs/ota_state_machine.md
+- docs/productionization.md
+- docs/test_report.md
+- docs/ai/AI_ASSISTED_DEVELOPMENT.md
+- docs/ai/prompts.md
+- docs/ai/problem_solving_log.md
+
+## Makefile 检查
 
 请确保以下命令存在且可用：
 
-make init
-make reset
-make server
-make demo-success
-make demo-fail
-make test
-make lint
-兼容性检查
+- make init
+- make reset
+- make server
+- make demo-success
+- make demo-fail
+- make test
+- make lint
+
+## 兼容性检查
 
 请确保在未安装 console script 的情况下，也可以使用：
 
+```bash
 python -m client.ota_client.main status
 python -m client.ota_client.main check-update --server http://localhost:8000
 python -m client.ota_client.main upgrade --server http://localhost:8000 --target-slot A
 python -m client.ota_client.main upgrade --server http://localhost:8000 --target-slot A --simulate-fail
 python -m client.ota_client.main logs
-最终目标
+```
+
+## 最终目标
 
 请修复到以下命令可以作为演示流程：
 
 终端 1：
 
+```bash
 make init
 make server
+```
 
 终端 2：
 
+```bash
 python -m client.ota_client.main status
 python -m client.ota_client.main check-update --server http://localhost:8000
 python -m client.ota_client.main upgrade --server http://localhost:8000 --target-slot A
 python -m client.ota_client.main status
+```
 
 失败回滚：
 
+```bash
 make reset
 python -m client.ota_client.main upgrade --server http://localhost:8000 --target-slot A --simulate-fail
 python -m client.ota_client.main status
+```
 
 测试：
 
+```bash
 make test
+```
 
 如果发现实现与需求不一致，请直接修复。

@@ -1,4 +1,4 @@
-# Master Prompt: ota-ab-simulator
+# 主提示词：ota-ab-simulator
 
 你是一名资深后端工程师、嵌入式 Linux OTA 工程师和开源项目维护者。
 
@@ -37,7 +37,7 @@
    - 检查当前版本。
    - 从 Server 下载新固件。
    - 校验 MD5 和 SHA256。
-   - 写入 inactive slot，也就是 A 分区。
+   - 写入 inactive slot（即 A 分区）。
    - 模拟 reboot 切换到 A。
    - 模拟健康检查。
    - 支持升级失败时自动回滚到 B。
@@ -68,44 +68,52 @@
 
 ```text
 FileSystemSlotBackend
+```
+
 可以提供以下后端的接口骨架或文档说明，但不要默认执行真实磁盘写入：
 
+```text
 LoopDeviceSlotBackend
 BlockDeviceSlotBackend
+```
 
 如果存在真实 block device 相关代码，必须默认禁用，并要求显式参数：
 
+```text
 --allow-real-block-device
+```
 
 不要生成任何默认会执行 dd、parted、mkfs、mount /dev/sdX、mount /dev/mmcblkX 的危险命令。
 
-可以提供 scripts/create_virtual_disk.sh 作为设计参考，但脚本中必须有明显警告，并且默认不在 Makefile 中执行。
+可以提供 `scripts/create_virtual_disk.sh` 作为设计参考，但脚本中必须有明显警告，并且默认不在 Makefile 中执行。
 
-实现优先级
+## 实现优先级
 
 请按以下顺序实现：
 
-项目骨架。
-pyproject.toml。
-Makefile。
-Server API。
-固件仓库初始化脚本。
-manifest 生成脚本。
-Client CLI。
-下载与 MD5/SHA256 校验。
-FileSystemSlotBackend。
-OTA 状态机。
-正常升级流程。
---simulate-fail 失败回滚流程。
-事件上报和本地日志。
-Web Dashboard。
-pytest 测试。
-README 和 docs。
-AI 辅助开发记录。
-最终项目目录
+1. 项目骨架。
+2. pyproject.toml。
+3. Makefile。
+4. Server API。
+5. 固件仓库初始化脚本。
+6. manifest 生成脚本。
+7. Client CLI。
+8. 下载与 MD5/SHA256 校验。
+9. FileSystemSlotBackend。
+10. OTA 状态机。
+11. 正常升级流程。
+12. `--simulate-fail` 失败回滚流程。
+13. 事件上报和本地日志。
+14. Web Dashboard。
+15. pytest 测试。
+16. README 和 docs。
+17. AI 辅助开发记录。
+
+## 最终项目目录
 
 请生成如下项目结构：
 
+```text
 ota-ab-simulator/
   README.md
   Makefile
@@ -197,53 +205,68 @@ ota-ab-simulator/
 
   recordings/
     README.md
-命令要求
+```
+
+## 命令要求
 
 项目完成后，以下命令应可运行：
 
+```bash
 make init
 make server
+```
 
 另一个终端可以运行：
 
+```bash
 ota-client status
 ota-client check-update --server http://localhost:8000
 ota-client upgrade --server http://localhost:8000 --target-slot A
 ota-client status
+```
 
 失败回滚：
 
+```bash
 make reset
 ota-client upgrade --server http://localhost:8000 --target-slot A --simulate-fail
 ota-client status
+```
 
 测试：
 
+```bash
 make test
+```
 
 Web Dashboard：
 
+```text
 http://localhost:8000/dashboard
+```
 
 如果命令行入口 ota-client 在未安装项目时不可用，请在 README 中同时提供兼容命令：
 
+```bash
 python -m client.ota_client.main status
 python -m client.ota_client.main check-update --server http://localhost:8000
 python -m client.ota_client.main upgrade --server http://localhost:8000 --target-slot A
 python -m client.ota_client.main upgrade --server http://localhost:8000 --target-slot A --simulate-fail
-质量要求
+```
+
+## 质量要求
 
 代码必须：
 
-模块化。
-可测试。
-有清晰错误处理。
-不要把所有逻辑写进一个文件。
-状态变化必须真实落盘到 JSON。
-失败回滚不能只打印日志，必须真的恢复 state。
-Client 必须通过 HTTP 访问 Server，不能直接读取 Server 本地固件目录。
-校验失败后不能写入 slot。
-Server 事件必须写入 JSONL。
-Dashboard 必须能展示最近事件。
+- 模块化。
+- 可测试。
+- 有清晰错误处理。
+- 不要把所有逻辑写进一个文件。
+- 状态变化必须真实落盘到 JSON。
+- 失败回滚不能只打印日志，必须真的恢复 state。
+- Client 必须通过 HTTP 访问 Server，不能直接读取 Server 本地固件目录。
+- 校验失败后不能写入 slot。
+- Server 事件必须写入 JSONL。
+- Dashboard 必须能展示最近事件。
 
 请直接实现完整项目，不要只给伪代码。

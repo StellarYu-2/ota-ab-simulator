@@ -1,8 +1,8 @@
-# API
+# API 文档
 
 ## `GET /health`
 
-Response:
+响应：
 
 ```json
 {"status": "ok"}
@@ -10,12 +10,12 @@ Response:
 
 ## `GET /api/v1/firmwares/latest`
 
-Query:
+查询参数：
 
-- `device_type`: example `smart-camera-v1`.
-- `current_version`: example `1.0.0`.
+- `device_type`：例如 `smart-camera-v1`。
+- `current_version`：例如 `1.0.0`。
 
-Update response:
+有更新时响应：
 
 ```json
 {
@@ -26,7 +26,7 @@ Update response:
 }
 ```
 
-No-update response:
+无更新时响应：
 
 ```json
 {
@@ -37,11 +37,11 @@ No-update response:
 }
 ```
 
-Errors: no matching firmware returns `update_available=false` with `version=null`.
+错误处理：找不到匹配固件时返回 `update_available=false`，`version=null`。
 
 ## `GET /api/v1/firmwares/{version}/manifest`
 
-Response:
+响应：
 
 ```json
 {
@@ -58,18 +58,17 @@ Response:
 }
 ```
 
-Errors: `404` when the version or device type is unavailable.
+错误处理：版本或设备类型不可用时返回 `404`。
 
 ## `GET /api/v1/firmwares/{version}/download`
 
-Returns `firmware-{version}.zip` containing files from
-`server/firmware_repo/{version}` excluding `manifest.json`.
+返回 `firmware-{version}.zip`，包含 `server/firmware_repo/{version}` 目录下除 `manifest.json` 外的所有文件。
 
-Errors: `404` when the version is unavailable.
+错误处理：版本不可用时返回 `404`。
 
 ## `POST /api/v1/devices/{device_id}/events`
 
-Request:
+请求体：
 
 ```json
 {
@@ -85,14 +84,13 @@ Request:
 }
 ```
 
-Response includes `ts`, the server timestamp. Events are appended to
-`server/data/events.jsonl`.
+响应中包含服务端时间戳 `ts`。事件以 JSONL 格式追加到 `server/data/events.jsonl`。
 
-Errors: `400` when path and body `device_id` differ.
+错误处理：路径和请求体中的 `device_id` 不一致时返回 `400`。
 
 ## `GET /api/v1/devices/{device_id}`
 
-Response:
+响应：
 
 ```json
 {
@@ -105,16 +103,16 @@ Response:
 }
 ```
 
-Errors: `404` if the device has no recorded events.
+错误处理：设备没有事件记录时返回 `404`。
 
 ## `GET /api/v1/events`
 
-Query:
+查询参数：
 
-- `limit`: default `50`.
+- `limit`：默认 `50`。
 
-Returns recent events, newest first.
+返回最近事件，按时间倒序排列。
 
 ## `GET /dashboard`
 
-Server-rendered HTML dashboard showing devices, firmware, and recent events.
+服务端渲染的 HTML 仪表盘，展示设备、固件和最近事件。

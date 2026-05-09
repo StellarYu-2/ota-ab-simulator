@@ -1,34 +1,28 @@
 # ota-ab-simulator
 
-## Project Overview
+## 项目概述
 
-`ota-ab-simulator` is a C/S architecture simulator for smart device OTA A/B
-partition upgrades.
+`ota-ab-simulator` 是一个 C/S 架构的智能硬件 OTA A/B 分区升级模拟器。
 
-The OTA Server manages the firmware repository, manifests, downloads, device
-events, and dashboard. The OTA Client simulates a device-side OTA agent that
-checks versions, downloads firmware, verifies MD5/SHA256/size, writes the
-inactive slot, simulates reboot, marks successful boot, and rolls back
-automatically on failure.
+OTA Server 负责管理固件仓库、升级清单、固件下载、设备事件和仪表盘。OTA Client 模拟设备端 OTA Agent，执行版本检查、固件下载、MD5/SHA256 校验、写入非活跃分区、模拟重启、标记启动成功，以及失败时自动回滚。
 
-The default backend is a safe `FileSystemSlotBackend`. It does not write real
-disks.
+默认使用安全的 `FileSystemSlotBackend`，不会写入真实磁盘。
 
-## Features
+## 功能特性
 
-- FastAPI OTA server with `/api/v1` firmware, event, and device APIs.
-- Typer CLI client with `status`, `check-update`, `upgrade`, and `logs`.
-- Dummy firmware repo with version directories and generated manifests.
-- Zip firmware download over HTTP.
-- Per-file size, MD5, and SHA256 verification before slot writes.
-- File-system A/B slot simulation.
-- Bootloader environment simulation.
-- Success and health-check-failure rollback flows.
-- JSONL server event storage and local `ota.log`.
-- Jinja2 dashboard for recent fleet events.
-- pytest coverage for checksum, slot writes, success, rollback, no-update, and events.
+- FastAPI OTA Server，提供 `/api/v1` 固件、事件和设备 API。
+- Typer CLI 客户端，支持 `status`、`check-update`、`upgrade`、`logs` 命令。
+- Dummy 固件仓库，包含版本目录和自动生成的 manifest。
+- HTTP 固件 Zip 下载。
+- 逐文件的 size、MD5、SHA256 三重校验。
+- 文件系统级别的 A/B 分区模拟。
+- Bootloader 环境模拟。
+- 正常升级和健康检查失败回滚两种流程。
+- JSONL 格式服务端事件存储和本地 `ota.log`。
+- Jinja2 仪表盘展示最近设备事件。
+- pytest 覆盖校验、分区写入、升级成功、回滚、无更新和事件上报。
 
-## Architecture
+## 架构
 
 ```mermaid
 flowchart LR
@@ -45,13 +39,11 @@ flowchart LR
   Agent --> Log[logs/ota.log]
 ```
 
-The server only publishes firmware and records events. It never writes device
-partitions. The client owns all OTA-agent behavior because slot switching,
-bootloader state, and rollback are device-side responsibilities.
+Server 只负责发布固件和记录事件，不写设备分区。Client 拥有全部 OTA Agent 行为，因为分区切换、bootloader 状态和回滚是设备端的职责。
 
-## A/B Slot Model
+## A/B 分区模型
 
-Initial device state:
+设备初始状态：
 
 ```text
 device_id       = demo-device-001
@@ -59,21 +51,20 @@ device_type     = smart-camera-v1
 active_slot     = B
 last_good_slot  = B
 current_version = 1.0.0
-slot A          = empty / not bootable / not successful
-slot B          = version 1.0.0 / bootable / successful / health ok
+slot A          = 空 / 不可启动 / 未成功
+slot B          = version 1.0.0 / 可启动 / 升级成功 / 健康正常
 ```
 
-`FileSystemSlotBackend` maps slots to:
+`FileSystemSlotBackend` 将分区映射到：
 
 ```text
 client/device_runtime/partitions/A
 client/device_runtime/partitions/B
 ```
 
-Writing firmware copies the extracted update package into the target slot.
-Slot version is read from the slot `VERSION` file.
+写入固件时将解压后的更新包复制到目标分区目录，分区版本通过 `VERSION` 文件读取。
 
-## OTA State Machine
+## OTA 状态机
 
 ```mermaid
 stateDiagram-v2
@@ -93,19 +84,18 @@ stateDiagram-v2
   ROLLING_BACK --> ROLLBACK_SUCCESS
 ```
 
-Failure rollback is real persistence: `state.json` and `bootloader_env.json`
-are both restored to the last good slot.
+失败回滚是真实的持久化操作：`state.json` 和 `bootloader_env.json` 都会被恢复到上一个 last good slot。
 
-## Quick Start
+## 快速开始
 
-Recommended conda setup:
+推荐使用 conda 环境：
 
 ```bash
 conda env create -f environment.yml
 conda activate ota
 ```
 
-Manual setup:
+手动安装：
 
 ```bash
 conda create -n ota python=3.11 -y
@@ -113,40 +103,45 @@ conda activate ota
 python -m pip install -e ".[dev]"
 ```
 
-Required runtime dependencies: `fastapi`, `uvicorn`, `pydantic`, `typer`,
-`requests`, `rich`, and `jinja2`. Test dependencies: `pytest` and `httpx`.
+必要运行时依赖：`fastapi`、`uvicorn`、`pydantic`、`typer`、`requests`、`rich`、`jinja2`。测试依赖：`pytest`、`httpx`。
 
-Initialize demo data and reset the device:
+初始化演示数据并重置设备：
 
 ```bash
 make init
 ```
 
-On Windows without `make`, use the equivalent command:
+Windows 上如果没有 `make`，使用等效命令：
 
 ```bash
 python scripts/init_demo_data.py
 ```
 
-Start the server:
+启动服务器：
 
 ```bash
 make server
 ```
 
-Equivalent:
+等效命令：
 
 ```bash
 python -m uvicorn server.app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
-Dashboard:
+交互控制台：
+
+```text
+http://localhost:8000/console
+```
+
+仪表盘：
 
 ```text
 http://localhost:8000/dashboard
 ```
 
-## Normal Upgrade Demo
+## 正常升级演示
 
 ```bash
 python -m client.ota_client.main status
@@ -155,7 +150,7 @@ python -m client.ota_client.main upgrade --server http://localhost:8000 --target
 python -m client.ota_client.main status
 ```
 
-Expected final status:
+最终状态预期：
 
 ```text
 Active Slot: A
@@ -164,7 +159,7 @@ Last Good Slot: A
 OTA State: SUCCESS
 ```
 
-Installed console-script form:
+如果安装了 console script，也可以用：
 
 ```bash
 ota-client status
@@ -172,7 +167,7 @@ ota-client check-update --server http://localhost:8000
 ota-client upgrade --server http://localhost:8000 --target-slot A
 ```
 
-## Failed Upgrade and Rollback Demo
+## 失败升级和回滚演示
 
 ```bash
 make reset
@@ -180,13 +175,13 @@ python -m client.ota_client.main upgrade --server http://localhost:8000 --target
 python -m client.ota_client.main status
 ```
 
-The CLI prints:
+CLI 会输出：
 
 ```text
 [ROLLBACK] Slot A boot failed. Rolling back to slot B version 1.0.0.
 ```
 
-Expected final status:
+最终状态预期：
 
 ```text
 Active Slot: B
@@ -195,7 +190,7 @@ Last Good Slot: B
 OTA State: ROLLBACK_SUCCESS
 ```
 
-## API Reference
+## API 参考
 
 - `GET /health`
 - `GET /api/v1/firmwares/latest?device_type=smart-camera-v1&current_version=1.0.0`
@@ -206,64 +201,55 @@ OTA State: ROLLBACK_SUCCESS
 - `GET /api/v1/events?limit=50`
 - `GET /dashboard`
 
-See [docs/api.md](docs/api.md) for request and response examples.
+详见 [docs/api.md](docs/api.md) 的请求和响应示例。
 
-## Testing
+## 测试
 
 ```bash
 make test
 make lint
 ```
 
-Equivalent commands without `make`:
+Windows 上等效命令：
 
 ```bash
 python -m pytest
 python -m compileall server client scripts tests
 ```
 
-`make lint` runs Python bytecode compilation so it remains useful even when
-optional lint tools are not installed.
+`make lint` 执行 Python 字节码编译，即使没有安装额外的 lint 工具也能发挥作用。
 
-## AI Assisted Development
+## AI 辅助开发
 
-This project was developed with AI assistance for requirement decomposition,
-architecture design, state-machine modeling, backend abstraction, test design,
-documentation drafting, and debugging. See
-[docs/ai/AI_ASSISTED_DEVELOPMENT.md](docs/ai/AI_ASSISTED_DEVELOPMENT.md).
+本项目在 AI 辅助下完成，涵盖需求分解、架构设计、状态机建模、后端抽象、测试设计、文档编写和调试。详见 [docs/ai/AI_ASSISTED_DEVELOPMENT.md](docs/ai/AI_ASSISTED_DEVELOPMENT.md)。
 
-## Productionization Roadmap
+## 生产化路线图
 
-This project does not write real disk partitions by default. Production OTA
-should use a pre-defined A/B partition layout created during manufacturing or
-provisioning. OTA should write only the inactive slot and should not repartition
-the device during normal updates.
+本项目默认不写入真实磁盘分区。生产环境的 OTA 应使用制造或部署时预定义的 A/B 分区布局，正常升级中只写入非活跃分区。
 
-Phases:
+阶段：
 
-- File-system simulation for development, demo, CI, and teaching.
-- Loop-device simulation for advanced Linux demos, disabled by default.
-- Real block-device integration only in a reviewed production fork.
+- 文件系统模拟：用于开发、演示、CI 和教学。
+- Loop 设备模拟：用于高级 Linux 演示，默认禁用。
+- 真实块设备集成：仅在经过评审的生产分支中使用。
 
-See [docs/productionization.md](docs/productionization.md).
+详见 [docs/productionization.md](docs/productionization.md)。
 
-## Safety Notes
+## 安全说明
 
-The default backend only writes under `client/device_runtime`. Loop-device and
-block-device backends are disabled skeletons. The Makefile does not run `dd`,
-`parted`, `mkfs`, `mount`, or real block-device commands.
+默认后端只在 `client/device_runtime` 下写入。Loop 设备和块设备后端均为禁用的安全骨架。Makefile 不会执行 `dd`、`parted`、`mkfs`、`mount` 或真实的块设备操作。
 
-## Limitations
+## 局限性
 
-- Firmware is dummy content, not signed production artifacts.
-- Downloads are simple HTTP requests, not resumable transfers.
-- Bootloader behavior is simulated with JSON.
-- Dashboard is intentionally simple and server-rendered.
+- 固件为 dummy 内容，不是经过签名的生产制品。
+- 下载使用简单 HTTP 请求，不支持断点续传。
+- Bootloader 行为通过 JSON 模拟。
+- 仪表盘设计简洁，服务端渲染。
 
-## Future Work
+## 未来工作
 
-- Signed manifests and firmware bundles.
-- TLS and device authentication.
-- Resumable downloads and retry policy.
-- Fleet rollout controls.
-- Optional loop-device demo backend behind explicit safety gates.
+- 签名清单和固件包。
+- TLS 和设备认证。
+- 断点续传和重试策略。
+- 批量设备升级控制。
+- 可选的 loop 设备演示后端（需显式开启）。

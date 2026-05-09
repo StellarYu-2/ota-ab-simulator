@@ -1,16 +1,15 @@
-# AI Assisted Development
+# AI 辅助开发
 
-This project was developed with AI assistance.
+本项目在 AI 辅助下完成。
 
-AI was used for:
+AI 用于以下方面：
 
-1. Requirement decomposition.
-2. C/S architecture design.
-3. OTA A/B state machine modeling.
-4. Backend abstraction design.
-5. Test case design.
-6. Documentation drafting.
-7. Debugging and refinement.
+1. 需求分解。
+2. C/S 架构设计。
+3. OTA A/B 状态机建模。
+4. 后端抽象设计。
+5. 测试用例设计。
+6. 文档编写。
+7. 调试和优化。
 
-All AI-generated suggestions were reviewed, modified, and validated by the
-developer. AI did not replace engineering judgment.
+所有 AI 生成的建议均经过开发者的审查、修改和验证。AI 没有替代工程判断力。

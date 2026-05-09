@@ -1,6 +1,6 @@
-# OTA State Machine
+# OTA 状态机
 
-## Normal Upgrade
+## 正常升级流程
 
 ```text
 IDLE
@@ -14,30 +14,28 @@ IDLE
 -> SUCCESS
 ```
 
-Key effects:
+关键变更：
 
-- Firmware zip is downloaded from `/api/v1/firmwares/{version}/download`.
-- Zip is extracted to `client/device_runtime/downloads/{version}/`.
-- Every manifest file is verified for size, MD5, and SHA256.
-- Target slot is marked `bootable=true`, `successful=false`.
-- Reboot changes `active_slot` to the target slot.
-- Successful health check marks the target slot successful and updates
-  `last_good_slot`.
+- 固件 zip 从 `/api/v1/firmwares/{version}/download` 下载。
+- Zip 解压到 `client/device_runtime/downloads/{version}/`。
+- 对 manifest 中每个文件校验 size、MD5 和 SHA256。
+- 目标分区标记为 `bootable=true`、`successful=false`。
+- Reboot 将 `active_slot` 切换为目标分区。
+- 健康检查通过后，目标分区标记为成功，并更新 `last_good_slot`。
 
-## Checksum Failure
+## 校验失败流程
 
-If any file is missing or has wrong size, MD5, or SHA256:
+任何文件缺失或 size、MD5、SHA256 不匹配时：
 
 ```text
 VERIFYING -> FAILED_CHECKSUM
 ```
 
-The client does not write the target slot, does not change `active_slot`, logs
-`CHECKSUM_FAILED`, and exits with a clear failure.
+Client 不会写入目标分区，不会改变 `active_slot`，记录 `CHECKSUM_FAILED` 事件，并以明确错误信息退出。
 
-## Health Check Failure
+## 健康检查失败流程
 
-With `--simulate-fail`:
+使用 `--simulate-fail` 参数时：
 
 ```text
 HEALTH_CHECKING
@@ -46,7 +44,7 @@ HEALTH_CHECKING
 -> ROLLBACK_SUCCESS
 ```
 
-Final state:
+最终状态：
 
 ```json
 {
@@ -71,4 +69,4 @@ Final state:
 }
 ```
 
-Rollback updates both `bootloader_env.json` and `state.json`.
+回滚操作同时更新 `bootloader_env.json` 和 `state.json`。
