@@ -88,7 +88,22 @@ def test_server_firmware_and_event_api(tmp_path):
 
     dashboard = client.get("/dashboard")
     assert dashboard.status_code == 200
-    assert "Recent Events" in dashboard.text
+    assert "最近事件" in dashboard.text
+    assert "导入固件" in dashboard.text
+
+    imported = client.post(
+        "/api/v1/firmwares/import",
+        json={
+            "version": "1.2.0",
+            "device_type": "smart-camera-v1",
+            "release_notes": "dashboard import test",
+            "rootfs_text": "new rootfs",
+            "app_text": "new app",
+        },
+    )
+    assert imported.status_code == 200
+    assert imported.json()["manifest"]["version"] == "1.2.0"
+    assert (firmware_repo / "1.2.0" / "rootfs.img").exists()
 
 
 def test_event_report_payload(tmp_path):

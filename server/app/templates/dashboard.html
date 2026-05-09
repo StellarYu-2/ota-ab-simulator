@@ -1,18 +1,17 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-CN">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>OTA A/B Simulator Dashboard</title>
+    <title>OTA 运维观测台</title>
     <style>
       :root {
-        color-scheme: light;
         --bg: #f6f7f9;
         --panel: #ffffff;
         --text: #17202a;
         --muted: #5f6b7a;
         --line: #d8dee8;
-        --accent: #126c74;
+        --blue: #2563eb;
         --ok: #1e7d42;
         --warn: #9a5b00;
         --bad: #b42318;
@@ -20,7 +19,7 @@
       * { box-sizing: border-box; }
       body {
         margin: 0;
-        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
         background: var(--bg);
         color: var(--text);
       }
@@ -29,7 +28,7 @@
         background: var(--panel);
       }
       .wrap {
-        width: min(1160px, calc(100vw - 32px));
+        width: min(1240px, calc(100vw - 32px));
         margin: 0 auto;
       }
       .top {
@@ -39,20 +38,19 @@
         min-height: 72px;
         gap: 16px;
       }
-      h1 {
-        margin: 0;
-        font-size: 24px;
-        line-height: 1.2;
-      }
-      main {
-        padding: 24px 0 40px;
-      }
+      h1 { margin: 0; font-size: 22px; }
+      h2 { margin: 0 0 14px; font-size: 17px; }
+      a { color: var(--blue); font-weight: 700; text-decoration: none; }
+      main { padding: 24px 0 40px; }
       .grid {
         display: grid;
         grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 16px;
       }
-      section {
+      .layout {
+        display: grid;
+        grid-template-columns: 420px 1fr;
+        gap: 18px;
         margin-top: 18px;
       }
       .panel {
@@ -61,20 +59,14 @@
         border-radius: 8px;
         padding: 16px;
       }
-      .metric {
-        font-size: 13px;
-        color: var(--muted);
-      }
+      .metric { font-size: 13px; color: var(--muted); }
       .value {
         margin-top: 8px;
         font-size: 22px;
-        font-weight: 700;
+        font-weight: 760;
         overflow-wrap: anywhere;
       }
-      table {
-        width: 100%;
-        border-collapse: collapse;
-      }
+      table { width: 100%; border-collapse: collapse; }
       th, td {
         padding: 10px 8px;
         border-bottom: 1px solid var(--line);
@@ -88,27 +80,47 @@
         text-transform: uppercase;
         letter-spacing: .04em;
       }
-      .badge {
-        display: inline-flex;
-        align-items: center;
-        min-height: 24px;
-        padding: 2px 8px;
-        border-radius: 999px;
-        background: #e7f4f3;
-        color: var(--accent);
-        font-size: 12px;
-        font-weight: 700;
+      label { display: block; margin-top: 10px; color: var(--muted); font-size: 13px; font-weight: 650; }
+      input, textarea {
+        width: 100%;
+        margin-top: 5px;
+        border: 1px solid var(--line);
+        border-radius: 7px;
+        padding: 9px 10px;
+        font: inherit;
+        background: #fbfcff;
       }
+      textarea { min-height: 74px; resize: vertical; }
+      .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+      button {
+        width: 100%;
+        margin-top: 14px;
+        border: 0;
+        border-radius: 8px;
+        padding: 11px 12px;
+        font: inherit;
+        font-weight: 750;
+        color: #fff;
+        background: var(--blue);
+        cursor: pointer;
+      }
+      .hint { color: var(--muted); font-size: 13px; line-height: 1.5; }
+      .toast {
+        display: none;
+        margin-top: 12px;
+        border-radius: 8px;
+        padding: 10px 12px;
+        font-size: 14px;
+      }
+      .toast.show { display: block; }
+      .toast.ok { background: #e4f6ea; color: var(--ok); }
+      .toast.err { background: #ffe7e4; color: var(--bad); }
       .success { color: var(--ok); }
       .warning { color: var(--warn); }
       .error, .failed { color: var(--bad); }
-      .empty {
-        padding: 18px 8px;
-        color: var(--muted);
-      }
-      @media (max-width: 760px) {
-        .grid { grid-template-columns: 1fr; }
-        .top { align-items: flex-start; flex-direction: column; padding: 16px 0; }
+      .empty { padding: 18px 8px; color: var(--muted); }
+      @media (max-width: 900px) {
+        .grid, .layout { grid-template-columns: 1fr; }
         table { display: block; overflow-x: auto; }
       }
     </style>
@@ -116,101 +128,214 @@
   <body>
     <header>
       <div class="wrap top">
-        <h1>OTA A/B Simulator</h1>
-        <span class="badge">Dashboard</span>
+        <h1>OTA 运维观测台</h1>
+        <nav><a href="/console">设备控制台</a></nav>
       </div>
     </header>
     <main class="wrap">
       <div class="grid">
         <div class="panel">
-          <div class="metric">Latest firmware</div>
+          <div class="metric">服务端最新固件</div>
           <div class="value">{{ latest.version if latest else "none" }}</div>
         </div>
         <div class="panel">
-          <div class="metric">Known devices</div>
+          <div class="metric">已观测设备</div>
           <div class="value">{{ devices|length }}</div>
         </div>
         <div class="panel">
-          <div class="metric">Recent events</div>
+          <div class="metric">最近事件</div>
           <div class="value">{{ events|length }}</div>
         </div>
       </div>
 
-      <section class="panel">
-        <h2>Firmware Repository</h2>
-        {% if firmware %}
-        <table>
-          <thead>
-            <tr><th>Version</th><th>Device Type</th><th>Files</th><th>Total Size</th></tr>
-          </thead>
-          <tbody>
-            {% for item in firmware %}
-            <tr>
-              <td>{{ item.version }}</td>
-              <td>{{ item.device_type }}</td>
-              <td>{{ item.file_count }}</td>
-              <td>{{ item.total_size }}</td>
-            </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-        {% else %}
-        <div class="empty">No firmware manifests found. Run <code>make init</code>.</div>
-        {% endif %}
-      </section>
+      <div class="layout">
+        <div>
+          <section class="panel">
+            <h2>导入固件（文本方式）</h2>
+            <p class="hint">通过 JSON 文本创建 dummy 固件。适合快速创建演示用的固件版本。</p>
+            <div class="row">
+              <label>版本号
+                <input id="version" value="1.2.0" placeholder="例如 1.2.0">
+              </label>
+              <label>设备类型
+                <input id="device_type" value="smart-camera-v1">
+              </label>
+            </div>
+            <label>发布说明
+              <input id="release_notes" value="Imported dummy firmware for OTA demo">
+            </label>
+            <label>rootfs.img dummy 内容
+              <textarea id="rootfs_text">new rootfs payload generated from dashboard</textarea>
+            </label>
+            <label>app.bin dummy 内容
+              <textarea id="app_text">new app payload generated from dashboard</textarea>
+            </label>
+            <label style="display:flex;align-items:center;gap:8px;margin-top:12px;">
+              <input id="overwrite" type="checkbox" style="width:auto;margin:0;">
+              覆盖同版本固件
+            </label>
+            <button onclick="importFirmware()">导入并发布 dummy 固件</button>
+            <div id="toast" class="toast"></div>
+          </section>
 
-      <section class="panel">
-        <h2>Devices</h2>
-        {% if devices %}
-        <table>
-          <thead>
-            <tr><th>Device</th><th>Type</th><th>Version</th><th>Active Slot</th><th>Status</th><th>Last Seen</th></tr>
-          </thead>
-          <tbody>
-            {% for device in devices %}
-            <tr>
-              <td>{{ device.device_id }}</td>
-              <td>{{ device.device_type }}</td>
-              <td>{{ device.current_version or "" }}</td>
-              <td>{{ device.active_slot or "" }}</td>
-              <td class="{{ device.last_status }}">{{ device.last_event }} / {{ device.last_status }}</td>
-              <td>{{ device.last_seen }}</td>
-            </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-        {% else %}
-        <div class="empty">No device events have been received yet.</div>
-        {% endif %}
-      </section>
+          <section class="panel" style="margin-top:18px;">
+            <h2>上传固件文件</h2>
+            <p class="hint">上传实际的固件文件（rootfs.img、app.bin 等），系统会自动生成 manifest 并发布为新版本。</p>
+            <div class="row">
+              <label>版本号
+                <input id="up-version" value="2.0.0" placeholder="例如 2.0.0">
+              </label>
+              <label>设备类型
+                <input id="up-device_type" value="smart-camera-v1">
+              </label>
+            </div>
+            <label>选择固件文件
+              <input id="up-files" type="file" multiple style="padding:6px;background:var(--panel);">
+            </label>
+            <button onclick="uploadFirmware()">上传并发布固件</button>
+          </section>
 
-      <section class="panel">
-        <h2>Recent Events</h2>
-        {% if events %}
-        <table>
-          <thead>
-            <tr><th>Timestamp</th><th>Device</th><th>Event</th><th>Active Slot</th><th>Target Slot</th><th>From</th><th>To</th><th>Status</th><th>Message</th></tr>
-          </thead>
-          <tbody>
-            {% for event in events %}
-            <tr>
-              <td>{{ event.ts }}</td>
-              <td>{{ event.device_id }}</td>
-              <td>{{ event.event_type }}</td>
-              <td>{{ event.active_slot or "" }}</td>
-              <td>{{ event.target_slot or "" }}</td>
-              <td>{{ event.from_version or "" }}</td>
-              <td>{{ event.to_version or "" }}</td>
-              <td class="{{ event.status }}">{{ event.status }}</td>
-              <td>{{ event.message }}</td>
-            </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-        {% else %}
-        <div class="empty">No recent events.</div>
-        {% endif %}
-      </section>
+          <section class="panel" style="margin-top:18px;">
+            <h2>固件仓库</h2>
+            {% if firmware %}
+            <table>
+              <thead>
+                <tr><th>版本号</th><th>设备类型</th><th>文件数</th><th>总大小</th></tr>
+              </thead>
+              <tbody>
+                {% for item in firmware %}
+                <tr>
+                  <td>{{ item.version }}</td>
+                  <td>{{ item.device_type }}</td>
+                  <td>{{ item.file_count }}</td>
+                  <td>{{ item.total_size }}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+            {% else %}
+            <div class="empty">未找到固件清单，请先执行 <code>make init</code> 或通过上方表单导入。</div>
+            {% endif %}
+          </section>
+        </div>
+
+        <div>
+          <section class="panel">
+            <h2>设备观测</h2>
+            {% if devices %}
+            <table>
+              <thead>
+                <tr><th>设备</th><th>类型</th><th>版本</th><th>活跃分区</th><th>状态</th><th>最后上报</th></tr>
+              </thead>
+              <tbody>
+                {% for device in devices %}
+                <tr>
+                  <td>{{ device.device_id }}</td>
+                  <td>{{ device.device_type }}</td>
+                  <td>{{ device.current_version or "" }}</td>
+                  <td>{{ device.active_slot or "" }}</td>
+                  <td class="{{ device.last_status }}">{{ device.last_event }} / {{ device.last_status }}</td>
+                  <td>{{ device.last_seen }}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+            {% else %}
+            <div class="empty">还没有设备事件。请先在控制台执行连接、检查更新或升级。</div>
+            {% endif %}
+          </section>
+
+          <section class="panel" style="margin-top:18px;">
+            <h2>最近事件</h2>
+            {% if events %}
+            <table>
+              <thead>
+                <tr><th>时间戳</th><th>设备</th><th>事件</th><th>源版本</th><th>目标版本</th><th>分区</th><th>状态</th><th>消息</th></tr>
+              </thead>
+              <tbody>
+                {% for event in events %}
+                <tr>
+                  <td>{{ event.ts }}</td>
+                  <td>{{ event.device_id }}</td>
+                  <td>{{ event.event_type }}</td>
+                  <td>{{ event.from_version or "" }}</td>
+                  <td>{{ event.to_version or "" }}</td>
+                  <td>{{ event.target_slot or event.active_slot or "" }}</td>
+                  <td class="{{ event.status }}">{{ event.status }}</td>
+                  <td>{{ event.message }}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+            {% else %}
+            <div class="empty">暂无事件记录。</div>
+            {% endif %}
+          </section>
+        </div>
+      </div>
     </main>
+
+    <script>
+      function toast(message, ok) {
+        const el = document.getElementById('toast');
+        el.textContent = message;
+        el.className = 'toast show ' + (ok ? 'ok' : 'err');
+      }
+
+      function importFirmware() {
+        const payload = {
+          version: document.getElementById('version').value.trim(),
+          device_type: document.getElementById('device_type').value.trim(),
+          release_notes: document.getElementById('release_notes').value.trim(),
+          rootfs_text: document.getElementById('rootfs_text').value,
+          app_text: document.getElementById('app_text').value,
+          overwrite: document.getElementById('overwrite').checked
+        };
+        fetch('/api/v1/firmwares/import', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify(payload)
+        }).then(async response => {
+          const body = await response.json();
+          if (!response.ok) throw new Error(body.detail || response.statusText);
+          toast(body.message, true);
+          setTimeout(() => window.location.reload(), 700);
+        }).catch(error => {
+          toast(error.message, false);
+        });
+      }
+
+      function uploadFirmware() {
+        const version = document.getElementById('up-version').value.trim();
+        const deviceType = document.getElementById('up-device_type').value.trim();
+        const fileInput = document.getElementById('up-files');
+        if (!version) { toast('请输入版本号', false); return; }
+        if (!fileInput.files.length) { toast('请选择要上传的固件文件', false); return; }
+
+        const formData = new FormData();
+        formData.append('version', version);
+        formData.append('device_type', deviceType);
+        for (const f of fileInput.files) {
+          formData.append('files', f);
+        }
+
+        const btn = document.querySelector('button[onclick="uploadFirmware()"]');
+        btn.disabled = true;
+        toast('正在上传固件文件...', true);
+
+        fetch('/api/v1/firmwares/upload', {
+          method: 'POST',
+          body: formData
+        }).then(async response => {
+          const body = await response.json();
+          if (!response.ok) throw new Error(body.detail || response.statusText);
+          toast(body.message, true);
+          setTimeout(() => window.location.reload(), 700);
+        }).catch(error => {
+          toast(error.message, false);
+          btn.disabled = false;
+        });
+      }
+    </script>
   </body>
 </html>

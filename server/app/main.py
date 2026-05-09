@@ -32,10 +32,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.firmware_service = FirmwareService(settings.firmware_repo, settings.data_dir)
     app.state.event_service = EventService(settings.data_dir)
     app.state.device_service = DeviceService(settings.data_dir)
-    app.state.simulator_service = SimulatorService(
-        firmware_service=app.state.firmware_service,
-        server_url=settings.public_base_url,
-    )
+    app.state.simulator_service = SimulatorService(server_url=settings.public_base_url)
 
     app.include_router(firmware_router)
     app.include_router(event_router)

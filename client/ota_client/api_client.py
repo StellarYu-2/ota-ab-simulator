@@ -44,5 +44,9 @@ class APIClient:
         response = self._request("GET", f"/api/v1/firmwares/{version}/manifest")
         return FirmwareManifest(**response.json())
 
+    def firmwares(self) -> list[dict[str, Any]]:
+        response = self._request("GET", "/api/v1/firmwares")
+        return response.json()
+
     def post_event(self, device_id: str, payload: dict[str, Any]) -> None:
         self._request("POST", f"/api/v1/devices/{device_id}/events", json=payload)

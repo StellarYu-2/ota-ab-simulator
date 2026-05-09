@@ -4,6 +4,7 @@ import argparse
 import json
 import shutil
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
@@ -56,6 +57,22 @@ def reset_device(runtime_dir: Path | None = None) -> None:
 
     (runtime / "bootloader_env.json").write_text(
         json.dumps(default_bootloader_env().model_dump(), indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
+    (runtime / "connection.json").write_text(
+        json.dumps(
+            {
+                "connected": False,
+                "transport": "simulated-usb",
+                "target": str(runtime),
+                "connected_at": None,
+                "last_seen": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+                "message": "No simulated device connected.",
+            },
+            indent=2,
+            sort_keys=True,
+        )
+        + "\n",
         encoding="utf-8",
     )
     print(f"reset device runtime at {runtime}")

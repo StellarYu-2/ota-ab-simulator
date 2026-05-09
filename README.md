@@ -41,6 +41,8 @@ flowchart LR
 
 Server 只负责发布固件和记录事件，不写设备分区。Client 拥有全部 OTA Agent 行为，因为分区切换、bootloader 状态和回滚是设备端的职责。
 
+`/console` 是浏览器控制台外壳。它调用 `/api/v1/simulator/*`，这些 simulator 端点内部复用 `APIClient + OTAStateMachine`，通过 HTTP 访问 latest、manifest 和 download API，不会直接读取 `server/firmware_repo` 来完成升级流程。
+
 ## A/B 分区模型
 
 设备初始状态：

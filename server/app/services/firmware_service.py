@@ -2,11 +2,14 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
 import zipfile
 from pathlib import Path
 
 from fastapi import HTTPException
 
+from server.app.models.firmware import FirmwareImportRequest, FirmwareUploadResponse
+from server.app.services.manifest_service import ManifestService
 from server.app.models.firmware import (
     FirmwareManifest,
     FirmwareSummary,
@@ -17,6 +20,11 @@ from server.app.models.firmware import (
 def _version_key(version: str) -> tuple[int, ...]:
     parts = [int(part) for part in re.findall(r"\d+", version)]
     return tuple(parts or [0])
+
+
+def _validate_version(version: str) -> None:
+    if not re.fullmatch(r"\d+\.\d+\.\d+", version):
+        raise HTTPException(status_code=400, detail="version must look like 1.2.3")
 
 
 class FirmwareService:
@@ -96,3 +104,86 @@ class FirmwareService:
             )
             for manifest in self.list_manifests()
         ]
+
+    def import_dummy_firmware(self, payload: FirmwareImportRequest) -> FirmwareManifest:
+        _validate_version(payload.version)
+        version_dir = (self.firmware_repo / payload.version).resolve()
+        repo = self.firmware_repo.resolve()
+        if repo not in version_dir.parents:
+            raise HTTPException(status_code=400, detail="invalid firmware version path")
+        if version_dir.exists():
+            if not payload.overwrite:
+                raise HTTPException(status_code=409, detail=f"firmware {payload.version} already exists")
+            shutil.rmtree(version_dir)
+        version_dir.mkdir(parents=True, exist_ok=True)
+
+        (version_dir / "VERSION").write_text(f"{payload.version}\n", encoding="utf-8")
+        (version_dir / "rootfs.img").write_text(
+            f"rootfs for {payload.device_type} version {payload.version}\n{payload.rootfs_text}\n",
+            encoding="utf-8",
+        )
+        (version_dir / "app.bin").write_text(
+            f"app payload for {payload.device_type} version {payload.version}\n{payload.app_text}\n",
+            encoding="utf-8",
+        )
+
+        manifest = ManifestService().build_manifest(
+            version_dir,
+            version=payload.version,
+            device_type=payload.device_type,
+            release_notes=payload.release_notes,
+            min_supported_version=payload.min_supported_version,
+        )
+        ManifestService().write_manifest(manifest, version_dir / "manifest.json")
+        zip_path = self.data_dir / "firmware_zips" / f"firmware-{payload.version}.zip"
+        if zip_path.exists():
+            zip_path.unlink()
+        return manifest
+
+    def upload_firmware_files(
+        self,
+        version: str,
+        device_type: str = "smart-camera-v1",
+        files: list[tuple[str, bytes]] | None = None,
+    ) -> FirmwareUploadResponse:
+        """Accept uploaded file bytes and register them as a new firmware version."""
+        _validate_version(version)
+        version_dir = (self.firmware_repo / version).resolve()
+        repo = self.firmware_repo.resolve()
+        if repo not in version_dir.parents:
+            raise HTTPException(status_code=400, detail="invalid firmware version path")
+
+        if version_dir.exists():
+            shutil.rmtree(version_dir)
+        version_dir.mkdir(parents=True, exist_ok=True)
+
+        for name, data in (files or []):
+            target = version_dir / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
+
+        # Ensure VERSION file exists
+        version_file = version_dir / "VERSION"
+        if not version_file.exists():
+            version_file.write_text(f"{version}\n", encoding="utf-8")
+
+        manifest = ManifestService().build_manifest(
+            version_dir,
+            version=version,
+            device_type=device_type,
+            release_notes=f"Uploaded firmware {version}",
+            min_supported_version="1.0.0",
+        )
+        ManifestService().write_manifest(manifest, version_dir / "manifest.json")
+
+        zip_path = self.data_dir / "firmware_zips" / f"firmware-{version}.zip"
+        if zip_path.exists():
+            zip_path.unlink()
+
+        return FirmwareUploadResponse(
+            ok=True,
+            message=f"Uploaded firmware {version} with {len(manifest.files)} files",
+            version=version,
+            file_count=len(manifest.files),
+            manifest=manifest,
+        )

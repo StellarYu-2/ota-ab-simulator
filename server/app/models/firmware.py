@@ -29,6 +29,30 @@ class FirmwareSummary(BaseModel):
     manifest_path: str
 
 
+class FirmwareImportRequest(BaseModel):
+    version: str
+    device_type: str = "smart-camera-v1"
+    release_notes: str = "Imported dummy firmware"
+    rootfs_text: str = "dummy rootfs image"
+    app_text: str = "dummy app payload"
+    min_supported_version: str = "1.0.0"
+    overwrite: bool = False
+
+
+class FirmwareImportResponse(BaseModel):
+    ok: bool
+    message: str
+    manifest: FirmwareManifest
+
+
+class FirmwareUploadResponse(BaseModel):
+    ok: bool
+    message: str
+    version: str
+    file_count: int
+    manifest: FirmwareManifest
+
+
 class LatestFirmwareResponse(BaseModel):
     update_available: bool
     version: Optional[str]

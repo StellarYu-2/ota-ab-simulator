@@ -8,6 +8,7 @@ OTA 系统天然分为发布系统和设备端代理两部分。Server 负责管
 
 - Server 负责发布固件、清单、下载、事件和仪表盘。
 - Client 负责版本检查、下载、校验、分区写入、重启、健康检查、提交和回滚。
+- Web console 只是浏览器控制台外壳；后端 simulator 端点复用 HTTP `APIClient + OTAStateMachine`，不会绕过 Server API 直接读取固件仓库完成升级。
 
 Server 从不写入设备分区，因为真实设备不会被 OTA 发布基础设施直接挂载。分区写入是设备端代理的职责。
 
