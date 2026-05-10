@@ -30,12 +30,15 @@ Desktop.ini
 .mypy_cache/
 .ruff_cache/
 .ipynb_checkpoints/
+.coverage
+htmlcov/
 
 # Claude Code internal
 .claude/
 
-# Recordings (development artifacts)
-recordings/
+# Recordings
+recordings/*
+!recordings/README.md
 
 # Logs
 *.log
@@ -55,3 +58,4 @@ client/device_runtime/partitions/B/*
 !client/device_runtime/partitions/B/.gitkeep
 client/device_runtime/state.json
 client/device_runtime/bootloader_env.json
+client/device_runtime/connection.json
