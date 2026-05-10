@@ -1,103 +1,80 @@
 # ota-ab-simulator
 
-## 项目概述
+`ota-ab-simulator` 是一个 C/S 架构的智能硬件 OTA A/B 分区升级模拟器。项目提供 FastAPI 服务端、Typer CLI 客户端和简易 Web 控制台，用 dummy 固件文件模拟真实设备的版本检查、固件下载、MD5/SHA256 校验、A/B 分区写入、重启切换和失败自动回滚。
 
-`ota-ab-simulator` 是一个 C/S 架构的智能硬件 OTA A/B 分区升级模拟器。
+本项目仅用于模拟分区实现，默认只写入项目目录下的模拟分区文件夹，不会写真实磁盘分区。
 
-OTA Server 负责管理固件仓库、升级清单、固件下载、设备事件和仪表盘。OTA Client 模拟设备端 OTA Agent，执行版本检查、固件下载、MD5/SHA256 校验、写入非活跃分区、模拟重启、标记启动成功，以及失败时自动回滚。
+## 功能概览
 
-默认使用安全的 `FileSystemSlotBackend`，不会写入真实磁盘。
+- 设备连接状态展示：Web 控制台可显示是否连接到模拟设备。
+- 版本检查：读取当前版本并向服务端查询最新固件。
+- 固件下载：客户端通过 HTTP 从服务端下载 dummy 固件 zip。
+- 完整校验：校验每个固件文件的 size、MD5 和 SHA256。
+- A/B 分区升级：写入非活跃分区，模拟重启并切换 active slot。
+- 自动回滚：升级失败时恢复到上一个 last good slot。
+- 运维仪表盘：查看设备、固件仓库、最近事件和操作数据。
+- 固件导入：Web 仪表盘支持导入/生成 dummy 固件版本。
+- CLI + Web 双入口：既可用命令行演示，也可用浏览器演示。
+- 云部署：已支持 Render 和 Railway，方便分享公网演示链接。
 
-## 功能特性
-
-- FastAPI OTA Server，提供 `/api/v1` 固件、事件和设备 API。
-- Typer CLI 客户端，支持 `status`、`check-update`、`upgrade`、`logs` 命令。
-- Dummy 固件仓库，包含版本目录和自动生成的 manifest。
-- HTTP 固件 Zip 下载。
-- 逐文件的 size、MD5、SHA256 三重校验。
-- 文件系统级别的 A/B 分区模拟。
-- Bootloader 环境模拟。
-- 正常升级和健康检查失败回滚两种流程。
-- JSONL 格式服务端事件存储和本地 `ota.log`。
-- Jinja2 仪表盘展示最近设备事件。
-- pytest 覆盖校验、分区写入、升级成功、回滚、无更新和事件上报。
-
-## 架构
+## 架构说明
 
 ```mermaid
 flowchart LR
+  Web[Web Console] --> SimAPI[/Simulator API/]
   CLI[OTA Client CLI] --> Agent[OTA State Machine]
-  Agent --> API[HTTP API Client]
-  API --> Server[FastAPI OTA Server]
+  SimAPI --> Agent
+  Agent --> HTTP[HTTP API Client]
+  HTTP --> Server[FastAPI OTA Server]
   Server --> Repo[Firmware Repo]
   Server --> Events[events.jsonl]
   Server --> Dashboard[Dashboard]
-  Agent --> Backend[SlotBackend]
-  Backend --> Slots[A/B Slot Directories]
-  Agent --> Boot[bootloader_env.json]
-  Agent --> State[state.json]
-  Agent --> Log[logs/ota.log]
+  Agent --> Runtime[Device Runtime]
+  Runtime --> Slots[A/B Slot Directories]
+  Runtime --> Boot[bootloader_env.json]
+  Runtime --> State[state.json]
 ```
 
-Server 只负责发布固件和记录事件，不写设备分区。Client 拥有全部 OTA Agent 行为，因为分区切换、bootloader 状态和回滚是设备端的职责。
+服务端只负责固件发布、manifest、下载接口、设备事件和仪表盘。客户端负责 OTA Agent 行为，包括下载、校验、写分区、切换 slot 和回滚。
 
-`/console` 是浏览器控制台外壳。它调用 `/api/v1/simulator/*`，这些 simulator 端点内部复用 `APIClient + OTAStateMachine`，通过 HTTP 访问 latest、manifest 和 download API，不会直接读取 `server/firmware_repo` 来完成升级流程。
+`/console` 是浏览器控制台外壳。它调用 `/api/v1/simulator/*`，这些端点内部复用 `APIClient + OTAStateMachine`，仍然通过 HTTP 访问 latest、manifest 和 download API，不直接绕过 C/S 下载链路。
 
-## A/B 分区模型
-
-设备初始状态：
+## 目录结构
 
 ```text
-device_id       = demo-device-001
-device_type     = smart-camera-v1
-active_slot     = B
-last_good_slot  = B
-current_version = 1.0.0
-slot A          = 空 / 不可启动 / 未成功
-slot B          = version 1.0.0 / 可启动 / 升级成功 / 健康正常
+client/                  OTA 客户端、状态机、分区后端和模拟设备运行目录
+server/                  FastAPI 服务端、API 路由、服务层和页面模板
+scripts/                 初始化、重置、manifest 生成和云端启动脚本
+tests/                   pytest 自动化测试
+docs/                    架构、API、部署、AI 辅助开发和生产化说明
+recordings/              录屏说明和演示材料占位
+codex_context/           需求、设计和验收上下文，给ai提供的prompt
 ```
 
-`FileSystemSlotBackend` 将分区映射到：
+根目录中的部署/环境文件用途如下：
 
 ```text
-client/device_runtime/partitions/A
-client/device_runtime/partitions/B
+pyproject.toml           Python 项目配置和依赖声明
+environment.yml          conda 本地环境配置
+requirements.txt         Render/Railway 等云平台安装入口
+render.yaml              Render Blueprint 配置
+railway.json             Railway 部署配置
+scripts/start_web.py     云端启动入口
+.python-version          Python 版本提示
+.env.example             环境变量示例
+.gitignore               忽略缓存、运行时数据和录屏产物
 ```
 
-写入固件时将解压后的更新包复制到目标分区目录，分区版本通过 `VERSION` 文件读取。
+## 本地运行
 
-## OTA 状态机
-
-```mermaid
-stateDiagram-v2
-  [*] --> IDLE
-  IDLE --> CHECKING_UPDATE
-  CHECKING_UPDATE --> DOWNLOADING
-  DOWNLOADING --> VERIFYING
-  VERIFYING --> WRITING_SLOT
-  VERIFYING --> FAILED_CHECKSUM
-  WRITING_SLOT --> PENDING_REBOOT
-  WRITING_SLOT --> WRITE_FAILED
-  PENDING_REBOOT --> BOOTING_NEW_SLOT
-  BOOTING_NEW_SLOT --> HEALTH_CHECKING
-  HEALTH_CHECKING --> SUCCESS
-  HEALTH_CHECKING --> BOOT_FAILED
-  BOOT_FAILED --> ROLLING_BACK
-  ROLLING_BACK --> ROLLBACK_SUCCESS
-```
-
-失败回滚是真实的持久化操作：`state.json` 和 `bootloader_env.json` 都会被恢复到上一个 last good slot。
-
-## 快速开始
-
-推荐使用 conda 环境：
+推荐使用 conda：
 
 ```bash
 conda env create -f environment.yml
 conda activate ota
 ```
 
-手动安装：
+或者手动创建环境：
 
 ```bash
 conda create -n ota python=3.11 -y
@@ -105,63 +82,40 @@ conda activate ota
 python -m pip install -e ".[dev]"
 ```
 
-必要运行时依赖：`fastapi`、`uvicorn`、`pydantic`、`typer`、`requests`、`rich`、`jinja2`。测试依赖：`pytest`、`httpx`。
-
-初始化演示数据并重置设备：
-
-```bash
-make init
-```
-
-Windows 上如果没有 `make`，使用等效命令：
+初始化演示数据：
 
 ```bash
 python scripts/init_demo_data.py
 ```
 
-启动服务器：
-
-```bash
-make server
-```
-
-等效命令：
+启动服务端：
 
 ```bash
 python -m uvicorn server.app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
-交互控制台：
+打开页面：
 
 ```text
 http://localhost:8000/console
-```
-
-仪表盘：
-
-```text
 http://localhost:8000/dashboard
 ```
 
-## 云端一键演示
+### Web 演示路径
 
-项目已包含 Render 和 Railway 部署配置。推送到 GitHub 后，可以让平台直接运行：
+推荐录屏/答辩时按这个顺序展示：
 
-```bash
-pip install -r requirements.txt
-python scripts/start_web.py
-```
+1. 打开 `/console`，点击连接设备，确认页面显示已连接。
+2. 点击检查版本号，展示当前版本和可升级版本。
+3. 执行正常升级，展示写入 A 分区、模拟重启、切换 active slot。
+4. 重置设备状态。
+5. 执行模拟失败升级，展示自动回滚到 B 分区。
+6. 打开 `/dashboard`，展示最近事件、设备状态和固件列表。
+7. 在 `/dashboard` 导入一个新的 dummy 固件版本，再回到控制台检查更新。
 
-部署完成后，把公网地址发给别人即可：
+### CLI 演示路径
 
-```text
-https://你的服务名.onrender.com/console
-https://你的服务名.up.railway.app/console
-```
-
-详细步骤见 [docs/deployment.md](docs/deployment.md)。
-
-## 正常升级演示
+正常升级：
 
 ```bash
 python -m client.ota_client.main status
@@ -170,38 +124,15 @@ python -m client.ota_client.main upgrade --server http://localhost:8000 --target
 python -m client.ota_client.main status
 ```
 
-最终状态预期：
-
-```text
-Active Slot: A
-Current Version: 1.1.0
-Last Good Slot: A
-OTA State: SUCCESS
-```
-
-如果安装了 console script，也可以用：
+失败回滚：
 
 ```bash
-ota-client status
-ota-client check-update --server http://localhost:8000
-ota-client upgrade --server http://localhost:8000 --target-slot A
-```
-
-## 失败升级和回滚演示
-
-```bash
-make reset
+python scripts/reset_device.py
 python -m client.ota_client.main upgrade --server http://localhost:8000 --target-slot A --simulate-fail
 python -m client.ota_client.main status
 ```
 
-CLI 会输出：
-
-```text
-[ROLLBACK] Slot A boot failed. Rolling back to slot B version 1.0.0.
-```
-
-最终状态预期：
+预期回滚结果：
 
 ```text
 Active Slot: B
@@ -210,66 +141,66 @@ Last Good Slot: B
 OTA State: ROLLBACK_SUCCESS
 ```
 
-## API 参考
+## 云端部署
+
+项目已包含 Render 和 Railway 配置。推送到 GitHub 后，可以直接部署成公网演示链接。
+
+目前该项目已经部署至https://ota-ab-simulator.onrender.com/
+可以随时查看访问
+
+若有需要了解部署步骤可以查看
+详细步骤见 [docs/deployment.md](docs/deployment.md)。
+
+## API 摘要
 
 - `GET /health`
-- `GET /api/v1/firmwares/latest?device_type=smart-camera-v1&current_version=1.0.0`
+- `GET /console`
+- `GET /dashboard`
+- `GET /api/v1/firmwares`
+- `GET /api/v1/firmwares/latest`
 - `GET /api/v1/firmwares/{version}/manifest`
 - `GET /api/v1/firmwares/{version}/download`
-- `POST /api/v1/devices/{device_id}/events`
+- `POST /api/v1/firmwares/import`
+- `POST /api/v1/firmwares/upload`
+- `GET /api/v1/devices`
 - `GET /api/v1/devices/{device_id}`
-- `GET /api/v1/events?limit=50`
-- `GET /dashboard`
+- `POST /api/v1/devices/{device_id}/events`
+- `GET /api/v1/events`
+- `GET /api/v1/simulator/status`
+- `POST /api/v1/simulator/connect`
+- `POST /api/v1/simulator/check-update`
+- `POST /api/v1/simulator/upgrade`
+- `POST /api/v1/simulator/reset`
 
-详见 [docs/api.md](docs/api.md) 的请求和响应示例。
+详细接口说明见 [docs/api.md](docs/api.md)。
 
 ## 测试
-
-```bash
-make test
-make lint
-```
-
-Windows 上等效命令：
 
 ```bash
 python -m pytest
 python -m compileall server client scripts tests
 ```
 
-`make lint` 执行 Python 字节码编译，即使没有安装额外的 lint 工具也能发挥作用。
+当前测试覆盖：
 
-## AI 辅助开发
+- checksum 计算和校验
+- manifest 生成和下载
+- 服务端固件/事件/设备 API
+- A/B 分区写入
+- 成功升级切换
+- 失败升级回滚
 
-本项目在 AI 辅助下完成，涵盖需求分解、架构设计、状态机建模、后端抽象、测试设计、文档编写和调试。详见 [docs/ai/AI_ASSISTED_DEVELOPMENT.md](docs/ai/AI_ASSISTED_DEVELOPMENT.md)。
+## AI 辅助开发说明
 
-## 生产化路线图
+本项目明确使用 AI 辅助完成需求拆解、架构设计、状态机建模、后端实现、Web 页面调整、测试补充、部署配置和文档整理。
 
-本项目默认不写入真实磁盘分区。生产环境的 OTA 应使用制造或部署时预定义的 A/B 分区布局，正常升级中只写入非活跃分区。
+AI 使用说明见 [docs/ai/AI_ASSISTED_DEVELOPMENT.md](docs/ai/AI_ASSISTED_DEVELOPMENT.md)。
+prompt可以参考codex_context文件夹
 
-阶段：
+## 安全和边界
 
-- 文件系统模拟：用于开发、演示、CI 和教学。
-- Loop 设备模拟：用于高级 Linux 演示，默认禁用。
-- 真实块设备集成：仅在经过评审的生产分支中使用。
-
-详见 [docs/productionization.md](docs/productionization.md)。
-
-## 安全说明
-
-默认后端只在 `client/device_runtime` 下写入。Loop 设备和块设备后端均为禁用的安全骨架。Makefile 不会执行 `dd`、`parted`、`mkfs`、`mount` 或真实的块设备操作。
-
-## 局限性
-
-- 固件为 dummy 内容，不是经过签名的生产制品。
-- 下载使用简单 HTTP 请求，不支持断点续传。
-- Bootloader 行为通过 JSON 模拟。
-- 仪表盘设计简洁，服务端渲染。
-
-## 未来工作
-
-- 签名清单和固件包。
-- TLS 和设备认证。
-- 断点续传和重试策略。
-- 批量设备升级控制。
-- 可选的 loop 设备演示后端（需显式开启）。
+- 固件是 dummy 文件，不是生产固件。
+- 默认使用 `FileSystemSlotBackend`，只写入 `client/device_runtime`。
+- `LoopDeviceSlotBackend` 和 `BlockDeviceSlotBackend` 是扩展骨架，默认不启用。
+- 该项目适合教学、演示和流程验证，不应直接用于生产 OTA。
+- 云端免费实例通常不会长期持久化运行时数据；本项目启动时会重新初始化演示数据。
