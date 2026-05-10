@@ -204,3 +204,6 @@ prompt可以参考codex_context文件夹
 - `LoopDeviceSlotBackend` 和 `BlockDeviceSlotBackend` 是扩展骨架，默认不启用。
 - 该项目适合教学、演示和流程验证，不应直接用于生产 OTA。
 - 云端免费实例通常不会长期持久化运行时数据；本项目启动时会重新初始化演示数据。
+
+## 效果展示与录屏内容
+录屏内容见recording文件夹 
