@@ -1,8 +1,0 @@
-{
-  "connected": true,
-  "connected_at": "2026-05-09T16:02:06.164741Z",
-  "last_seen": "2026-05-09T16:03:31.950350Z",
-  "message": "Simulated device runtime is reachable.",
-  "target": "C:\\Users\\Yu.WIN-H4MB5VM86KC.000\\Desktop\\ota-ab-simulator\\client\\device_runtime",
-  "transport": "simulated-usb"
-}

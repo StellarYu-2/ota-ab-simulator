@@ -1,4 +1,4 @@
-.PHONY: init reset server test lint demo-success demo-fail
+.PHONY: init reset server start-web test lint demo-success demo-fail
 
 PYTHON ?= python
 SERVER_HOST ?= 127.0.0.1
@@ -12,6 +12,9 @@ reset:
 
 server:
 	$(PYTHON) -m uvicorn server.app.main:app --host $(SERVER_HOST) --port $(SERVER_PORT) --reload
+
+start-web:
+	$(PYTHON) scripts/start_web.py
 
 test:
 	$(PYTHON) -m pytest

@@ -143,6 +143,24 @@ http://localhost:8000/console
 http://localhost:8000/dashboard
 ```
 
+## 云端一键演示
+
+项目已包含 Render 和 Railway 部署配置。推送到 GitHub 后，可以让平台直接运行：
+
+```bash
+pip install -r requirements.txt
+python scripts/start_web.py
+```
+
+部署完成后，把公网地址发给别人即可：
+
+```text
+https://你的服务名.onrender.com/console
+https://你的服务名.up.railway.app/console
+```
+
+详细步骤见 [docs/deployment.md](docs/deployment.md)。
+
 ## 正常升级演示
 
 ```bash
