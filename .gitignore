@@ -39,6 +39,7 @@ htmlcov/
 # Recordings
 recordings/*
 !recordings/README.md
+!recordings/*.mp4
 
 # Logs
 *.log
